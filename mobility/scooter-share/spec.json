@@ -1,9 +1,0 @@
-{
- "group": "scooter",
- "osm": {
-  "osm_scooter_rental_points": "nwr{A}[amenity=kick-scooter_rental]"
- },
- "engine": "gbfs",
- "radius": 1000,
- "radius_env": "SCOOTERSHARE_RADIUS_M"
-}

@@ -1,0 +1,149 @@
+# Written by tools/build.py from modes.yml. Change modes.yml and run it again.
+id: mobility
+name: Mobility
+description: "How people move around this node: 25 modes, on foot, by bike, by public transport, shared and by car, each with its own radius."
+kind: code
+version: 1.0.0
+requires: { node: ">=0.94.0" }
+author: planetai-packs (Tomas, Fab City)
+domain: mobility
+scales: [community]
+metrics: [sidewalk_km, streets_with_sidewalk_km, pedestrian_street_km, footpath_km, crossings, signal_crossings, benches, crossings_per_km2, walk_network_km_per_km2, trail_km, park_ha, parks, running_tracks, fitness_stations, walking_routes, park_share_pct, cycle_track_km, cycle_lane_km, bike_parking_sites, bike_parking_capacity, bike_routes, repair_stations, cycleway_km, cycleway_km_per_km2, gps_points, gps_traces, gps_points_per_km2, schools, crossings_near_schools, slow_streets_near_schools_km, bike_parking_at_schools, school_zones, crossings_per_school, osm_stops_near, osm_routes_near, nearest_stop_m, stops_near, routes_near, weekday_departures_near, peak_hour_departures, frequent_stops_near, stops_step_free_pct, osm_bus_stops, osm_bus_routes, osm_stations, osm_subway_entrances, osm_ferry_terminals, osm_ferry_routes, osm_bus_terminals, osm_coach_routes, osm_train_routes, area_near_transit_pct, area_near_frequent_transit_pct, area_near_rapid_transit_pct, nearest_scheduled_airport_km, airports_with_scheduled_flights, large_airports, heliports, all_airfields_and_heliports, stations, park_and_ride, bike_parking_at_stations, bike_share_at_stations, taxi_at_stations, car_sharing_at_stations, osm_bike_rental_points, operators_near, stations_near, vehicles_docked_now, vehicles_free_floating_now, vehicles_available_now, osm_scooter_rental_points, osm_car_sharing_points, osm_car_rental_points, taxi_stands, road_km, major_road_km, residential_km, traffic_signals, roundabouts, road_km_per_km2, major_road_share_pct, car_parks, parking_capacity, disabled_spaces, surface_parking_ha, garages, street_parking_km, charging_sites, charging_points, fuel_stations, charging_per_fuel_station, parcel_lockers, post_offices, warehouse_ha, industrial_ha, loading_docks, no_trucks_km, slow_street_km, maxspeed_mapped_km, traffic_calming, speed_cameras, maxspeed_mapped_pct, slow_street_pct, wheelchair_yes, wheelchair_limited, wheelchair_no, lowered_kerbs, tactile_paving, lifts, bus_stops, bus_stops_wheelchair, places_rated, places_wheelchair_ok_pct, bus_stops_wheelchair_pct, pedestrian_area_ha, living_street_km, squares, low_emission_zones, no2_7d_mean_ugm3, no2_now_ugm3, no2_days_over_who, pm25_7d_mean_ugm3, pm10_7d_mean_ugm3, co_7d_mean_ugm3]
+needs: "PACKS_ALLOW_CODE=1; network to Overpass, OpenStreetMap, the Mobility Database, the GTFS and GBFS feeds of the city, OurAirports and Open-Meteo. No key"
+attribution: "© OpenStreetMap contributors, ODbL; Mobility Database, CC0; each operator's GTFS and GBFS under its own licence; OurAirports, public domain; CAMS via Open-Meteo.com, CC BY 4.0, free service for non-commercial use"
+agent_scripts: [refresh]
+env:
+  - "# Walking: radius in metres, 0 turns it off"
+  - "MOBILITY_WALKING_M=1500"
+  - "# Running: radius in metres, 0 turns it off"
+  - "MOBILITY_RUNNING_M=3000"
+  - "# Cycling: radius in metres, 0 turns it off"
+  - "MOBILITY_CYCLING_M=3000"
+  - "# GPS traces: radius in metres, 0 turns it off"
+  - "MOBILITY_GPS_TRACES_M=3000"
+  - "# Getting to school: radius in metres, 0 turns it off"
+  - "MOBILITY_SCHOOLS_M=2000"
+  - "# Public transport: radius in metres, 0 turns it off"
+  - "MOBILITY_PUBLIC_TRANSPORT_M=800"
+  - "# Buses: radius in metres, 0 turns it off"
+  - "MOBILITY_BUS_M=800"
+  - "# Metro, rail and tram: radius in metres, 0 turns it off"
+  - "MOBILITY_RAIL_M=1500"
+  - "# Ferries: radius in metres, 0 turns it off"
+  - "MOBILITY_FERRY_M=5000"
+  - "# Intercity coaches and trains: radius in metres, 0 turns it off"
+  - "MOBILITY_INTERCITY_M=10000"
+  - "# Access to public transport: radius in metres, 0 turns it off"
+  - "MOBILITY_TRANSIT_ACCESS_M=1500"
+  - "# Airports: radius in metres, 0 turns it off"
+  - "MOBILITY_AIRPORTS_M=100000"
+  - "# Changing between modes: radius in metres, 0 turns it off"
+  - "MOBILITY_INTERMODALITY_M=2000"
+  - "# Shared bikes: radius in metres, 0 turns it off"
+  - "MOBILITY_BIKE_SHARE_M=1000"
+  - "# Shared scooters and mopeds: radius in metres, 0 turns it off"
+  - "MOBILITY_SCOOTER_SHARE_M=1000"
+  - "# Shared and rental cars: radius in metres, 0 turns it off"
+  - "MOBILITY_CAR_SHARE_M=2000"
+  - "# Taxi stands: radius in metres, 0 turns it off"
+  - "MOBILITY_TAXI_M=2000"
+  - "# Roads and traffic signals: radius in metres, 0 turns it off"
+  - "MOBILITY_ROADS_M=2000"
+  - "# Car parking: radius in metres, 0 turns it off"
+  - "MOBILITY_PARKING_M=2000"
+  - "# EV charging: radius in metres, 0 turns it off"
+  - "MOBILITY_EV_CHARGING_M=3000"
+  - "# Freight and parcels: radius in metres, 0 turns it off"
+  - "MOBILITY_FREIGHT_M=3000"
+  - "# Road safety: radius in metres, 0 turns it off"
+  - "MOBILITY_ROAD_SAFETY_M=2000"
+  - "# Universal access: radius in metres, 0 turns it off"
+  - "MOBILITY_UNIVERSAL_ACCESS_M=1500"
+  - "# Car-free streets: radius in metres, 0 turns it off"
+  - "MOBILITY_STREET_SPACE_M=2000"
+  - "# Air pollution from traffic: 1 is on, 0 turns it off"
+  - "MOBILITY_AIR=1"
+  - "# Mobility: GTFS timetables of your own city (zip addresses, comma separated). Blank looks them up in the Mobility Database"
+  - "MOBILITY_GTFS_URLS="
+  - "# Mobility: GBFS feeds of your own shared vehicles (gbfs.json addresses, comma separated). Blank looks them up in the MobilityData list"
+  - "MOBILITY_GBFS_URLS="
+  - "# Mobility: your own Overpass server, for a node that asks a lot. Blank uses the public ones"
+  - "MOBILITY_OVERPASS="
+sections:
+  - id: mobility-active
+    stage: observe
+    order: 60
+    wall: false
+    title: {"en": "Walking, cycling and running", "es": "Caminar, pedalear y correr", "id": "Jalan kaki, bersepeda, dan berlari"}
+    readouts:
+      - { metric: crossings_per_km2, sensor_id: mobility-walking, unit: "per km²", dp: 1, label: {"en": "Walking · crossings per km²", "es": "Caminar · cruces por km²", "id": "Jalan kaki · penyeberangan per km²"} }
+      - { metric: walk_network_km_per_km2, sensor_id: mobility-walking, unit: "km/km²", dp: 1, label: {"en": "Walking · pedestrian network per km²", "es": "Caminar · red peatonal por km²", "id": "Jalan kaki · jaringan pejalan kaki per km²"} }
+      - { metric: trail_km, sensor_id: mobility-running, unit: "km", dp: 1, label: {"en": "Running · trails", "es": "Correr · senderos", "id": "Berlari · jalan setapak"} }
+      - { metric: park_ha, sensor_id: mobility-running, unit: "ha", dp: 1, label: {"en": "Running · parks", "es": "Correr · parques", "id": "Berlari · taman"} }
+      - { metric: cycleway_km, sensor_id: mobility-cycling, unit: "km", dp: 1, label: {"en": "Cycling · bike lanes and tracks", "es": "Bicicleta · ciclovías", "id": "Bersepeda · lajur dan jalur sepeda"} }
+      - { metric: bike_parking_capacity, sensor_id: mobility-cycling, unit: "spaces", dp: 0, label: {"en": "Cycling · bike parking spaces", "es": "Bicicleta · cupos de estacionamiento", "id": "Bersepeda · ruang parkir sepeda"} }
+      - { metric: gps_points, sensor_id: mobility-gps-traces, unit: "points", dp: 0, label: {"en": "GPS traces · GPS points people shared", "es": "Trazas GPS · puntos GPS compartidos", "id": "jejak GPS · titik GPS yang dibagikan pengguna"} }
+      - { metric: schools, sensor_id: mobility-schools, unit: "schools", dp: 0, label: {"en": "Getting to school · schools and kindergartens", "es": "Camino a la escuela · colegios y jardines", "id": "Perjalanan ke sekolah · sekolah dan taman kanak-kanak"} }
+      - { metric: crossings_per_school, sensor_id: mobility-schools, unit: "crossings", dp: 1, label: {"en": "Getting to school · crossings, per school", "es": "Camino a la escuela · cruces, por colegio", "id": "Perjalanan ke sekolah · penyeberangan per sekolah"} }
+  - id: mobility-transit
+    stage: observe
+    order: 61
+    wall: false
+    title: {"en": "Public transport", "es": "Transporte público", "id": "Transportasi umum"}
+    readouts:
+      - { metric: osm_stops_near, sensor_id: mobility-public-transport, unit: "stops", dp: 0, label: {"en": "Public transport · stops on the map", "es": "Transporte público · paradas en el mapa", "id": "Angkutan umum · pemberhentian di peta"} }
+      - { metric: weekday_departures_near, sensor_id: mobility-public-transport, unit: "departures", dp: 0, label: {"en": "Public transport · weekday departures", "es": "Transporte público · salidas en día hábil", "id": "Angkutan umum · keberangkatan hari kerja"} }
+      - { metric: osm_bus_stops, sensor_id: mobility-bus, unit: "stops", dp: 0, label: {"en": "Buses · bus stops on the map", "es": "Buses · paradas de bus en el mapa", "id": "Bus · halte bus di peta"} }
+      - { metric: frequent_stops_near, sensor_id: mobility-bus, unit: "stops", dp: 0, label: {"en": "Buses · stops served every 20 min or better", "es": "Buses · paradas con bus cada 20 min o menos", "id": "Bus · pemberhentian dengan layanan tiap 20 menit atau lebih sering"} }
+      - { metric: osm_stations, sensor_id: mobility-rail, unit: "stations", dp: 0, label: {"en": "Metro, rail and tram · stations on the map", "es": "Metro, tren y tranvía · estaciones en el mapa", "id": "Metro, kereta, dan trem · stasiun di peta"} }
+      - { metric: nearest_stop_m, sensor_id: mobility-rail, unit: "m", dp: 0, label: {"en": "Metro, rail and tram · nearest station", "es": "Metro, tren y tranvía · estación más cercana", "id": "Metro, kereta, dan trem · stasiun terdekat"} }
+      - { metric: osm_ferry_terminals, sensor_id: mobility-ferry, unit: "terminals", dp: 0, label: {"en": "Ferries · ferry terminals", "es": "Ferris · terminales de ferry", "id": "Feri · terminal feri"} }
+      - { metric: osm_bus_terminals, sensor_id: mobility-intercity, unit: "terminals", dp: 0, label: {"en": "Intercity coaches and trains · bus terminals", "es": "Buses y trenes interurbanos · terminales de buses", "id": "Bus antarkota dan kereta · terminal bus"} }
+      - { metric: osm_train_routes, sensor_id: mobility-intercity, unit: "routes", dp: 0, label: {"en": "Intercity coaches and trains · regional and long-distance train routes", "es": "Buses y trenes interurbanos · rutas de trenes regionales y de larga distancia", "id": "Bus antarkota dan kereta · rute kereta regional dan jarak jauh"} }
+      - { metric: area_near_transit_pct, sensor_id: mobility-transit-access, unit: "%", dp: 0, label: {"en": "Access to public transport · area with transit access (SDG 11.2.1)", "es": "Acceso al transporte público · área con acceso al transporte (ODS 11.2.1)", "id": "Akses ke angkutan umum · area dengan akses transportasi umum (TPB 11.2.1)"} }
+      - { metric: area_near_frequent_transit_pct, sensor_id: mobility-transit-access, unit: "%", dp: 0, label: {"en": "Access to public transport · area near a stop every 20 min (ISO 37120)", "es": "Acceso al transporte público · área cerca de una parada cada 20 min (ISO 37120)", "id": "Akses ke angkutan umum · area dekat pemberhentian dengan layanan tiap 20 menit (ISO 37120)"} }
+      - { metric: nearest_scheduled_airport_km, sensor_id: mobility-airports, unit: "km", dp: 1, label: {"en": "Airports · nearest airport with scheduled flights", "es": "Aeropuertos · aeropuerto con vuelos regulares más cercano", "id": "Bandara · bandara terdekat dengan penerbangan terjadwal"} }
+      - { metric: bike_parking_at_stations, sensor_id: mobility-intermodality, unit: "sites", dp: 0, label: {"en": "Changing between modes · bike parking at stations", "es": "Cambio entre modos · estacionamientos de bicis en estaciones", "id": "Perpindahan antarmoda · parkir sepeda di stasiun"} }
+      - { metric: park_and_ride, sensor_id: mobility-intermodality, unit: "sites", dp: 0, label: {"en": "Changing between modes · park and ride", "es": "Cambio entre modos · estacionamientos de intercambio", "id": "Perpindahan antarmoda · parkir transit"} }
+  - id: mobility-shared
+    stage: observe
+    order: 62
+    wall: false
+    title: {"en": "Shared vehicles and taxis", "es": "Vehículos compartidos y taxis", "id": "Kendaraan berbagi dan taksi"}
+    readouts:
+      - { metric: operators_near, sensor_id: mobility-bike-share, unit: "operators", dp: 0, label: {"en": "Shared bikes · operators", "es": "Bicicletas compartidas · operadores", "id": "Sepeda bersama · operator"} }
+      - { metric: vehicles_available_now, sensor_id: mobility-bike-share, unit: "vehicles", dp: 0, label: {"en": "Shared bikes · bikes available now", "es": "Bicicletas compartidas · bicis disponibles ahora", "id": "Sepeda bersama · sepeda tersedia sekarang"} }
+      - { metric: vehicles_available_now, sensor_id: mobility-scooter-share, unit: "vehicles", dp: 0, label: {"en": "Shared scooters and mopeds · scooters and mopeds now", "es": "Patinetes y motos compartidas · scooters y motos ahora", "id": "Skuter dan moped bersama · skuter dan moped tersedia sekarang"} }
+      - { metric: osm_car_sharing_points, sensor_id: mobility-car-share, unit: "points", dp: 0, label: {"en": "Shared and rental cars · car-sharing points", "es": "Autos compartidos y de alquiler · puntos de car sharing", "id": "Mobil bersama dan sewaan · titik mobil bersama"} }
+      - { metric: taxi_stands, sensor_id: mobility-taxi, unit: "stands", dp: 0, label: {"en": "Taxi stands · taxi stands", "es": "Paradas de taxi · paradas de taxis", "id": "Pangkalan taksi · pangkalan taksi"} }
+  - id: mobility-roads
+    stage: observe
+    order: 63
+    wall: false
+    title: {"en": "Roads, parking and freight", "es": "Calles, estacionamiento y carga", "id": "Jalan, parkir, dan logistik"}
+    readouts:
+      - { metric: road_km_per_km2, sensor_id: mobility-roads, unit: "km/km²", dp: 1, label: {"en": "Roads and traffic signals · road density", "es": "Calles y semáforos · densidad vial", "id": "Jalan dan lampu lalu lintas · kepadatan jalan"} }
+      - { metric: traffic_signals, sensor_id: mobility-roads, unit: "signals", dp: 0, label: {"en": "Roads and traffic signals · traffic signals", "es": "Calles y semáforos · semáforos", "id": "Jalan dan lampu lalu lintas · lampu lalu lintas"} }
+      - { metric: car_parks, sensor_id: mobility-parking, unit: "sites", dp: 0, label: {"en": "Car parking · car parks", "es": "Estacionamiento · estacionamientos", "id": "Parkir mobil · tempat parkir"} }
+      - { metric: charging_sites, sensor_id: mobility-ev-charging, unit: "sites", dp: 0, label: {"en": "EV charging · EV charging sites", "es": "Carga de vehículos eléctricos · puntos de carga", "id": "Pengisian EV · lokasi pengisian EV"} }
+      - { metric: parcel_lockers, sensor_id: mobility-freight, unit: "lockers", dp: 0, label: {"en": "Freight and parcels · parcel lockers", "es": "Carga y paquetería · lockers de paquetes", "id": "Kargo dan paket · loker paket"} }
+  - id: mobility-safety
+    stage: observe
+    order: 64
+    wall: false
+    title: {"en": "Safe streets for everyone", "es": "Calles seguras para todas las personas", "id": "Jalan aman untuk semua"}
+    readouts:
+      - { metric: slow_street_pct, sensor_id: mobility-road-safety, unit: "%", dp: 0, label: {"en": "Road safety · streets at 30 km/h or less (of those mapped)", "es": "Seguridad vial · calles a 30 km/h o menos (de las mapeadas)", "id": "Keselamatan jalan · jalan dengan 30 km/jam atau kurang (dari yang terpeta)"} }
+      - { metric: traffic_calming, sensor_id: mobility-road-safety, unit: "features", dp: 0, label: {"en": "Road safety · traffic calming features", "es": "Seguridad vial · reductores de velocidad", "id": "Keselamatan jalan · peredam kecepatan"} }
+      - { metric: places_wheelchair_ok_pct, sensor_id: mobility-universal-access, unit: "%", dp: 0, label: {"en": "Universal access · places accessible in a wheelchair (of those mapped)", "es": "Accesibilidad universal · lugares accesibles en silla de ruedas (de los mapeados)", "id": "Akses universal · tempat yang bisa diakses kursi roda (dari yang terpeta)"} }
+      - { metric: tactile_paving, sensor_id: mobility-universal-access, unit: "places", dp: 0, label: {"en": "Universal access · tactile paving", "es": "Accesibilidad universal · pavimento podotáctil", "id": "Akses universal · ubin pemandu"} }
+      - { metric: pedestrian_area_ha, sensor_id: mobility-street-space, unit: "ha", dp: 1, label: {"en": "Car-free streets · pedestrian areas and squares", "es": "Calles sin autos · áreas peatonales y plazas", "id": "Jalan bebas kendaraan · area pejalan kaki dan alun-alun"} }
+      - { metric: pedestrian_street_km, sensor_id: mobility-street-space, unit: "km", dp: 1, label: {"en": "Car-free streets · pedestrian streets", "es": "Calles sin autos · calles peatonales", "id": "Jalan bebas kendaraan · jalan khusus pejalan kaki"} }
+  - id: mobility-air
+    stage: observe
+    order: 65
+    wall: false
+    title: {"en": "Air from traffic", "es": "Aire y tráfico", "id": "Udara dan lalu lintas"}
+    readouts:
+      - { metric: no2_7d_mean_ugm3, sensor_id: mobility-air, unit: "µg/m³", dp: 1, label: {"en": "Air pollution from traffic · NO₂, 7-day mean", "es": "Contaminación del aire por tráfico · NO₂, promedio 7 días", "id": "Polusi udara dari lalu lintas · NO₂, rata-rata 7 hari"} }
+      - { metric: no2_days_over_who, sensor_id: mobility-air, unit: "days", dp: 0, label: {"en": "Air pollution from traffic · days above the WHO 24-hour NO₂ level, last 7", "es": "Contaminación del aire por tráfico · días sobre el nivel OMS de 24 horas de NO₂, últimos 7", "id": "Polusi udara dari lalu lintas · hari dengan NO₂ di atas kadar 24 jam WHO, 7 hari terakhir"} }

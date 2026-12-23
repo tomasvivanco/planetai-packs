@@ -1,7 +1,0 @@
-{
- "route_types": null,
- "coverage": true,
- "engine": "transit",
- "radius": 1500,
- "radius_env": "ACCESS_RADIUS_M"
-}

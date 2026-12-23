@@ -1,129 +1,99 @@
-"""Builds every pack folder from tools/catalog.py. Run from the repo root: python3 tools/build.py"""
-import json, os, shutil, sys
+"""Write mobility/pack.yaml and mobility/channels.yml from mobility/modes.yml.
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(HERE, "tools"))
-from catalog import MOBILITY
-
-NEEDS = {
-    "osm": ["overpass.private.coffee", "overpass-api.de", "ovp.dresel.systems"],
-    "gbfs": ["github.com/MobilityData/gbfs (systems.csv)", "nominatim.openstreetmap.org", "each operator's GBFS host", "overpass.private.coffee"],
-    "transit": ["files.mobilitydatabase.org", "www.dtpm.cl (Santiago)", "the city's GTFS host", "overpass.private.coffee"],
-    "airports": ["davidmegginson.github.io (OurAirports)"],
-    "air": ["air-quality-api.open-meteo.com"],
-}
-LICENCE = {"osm": "ODbL-1.0", "gbfs": "per GBFS feed; OSM ODbL-1.0", "transit": "per GTFS feed; OSM ODbL-1.0",
-           "airports": "Public domain (OurAirports)", "air": "CC BY 4.0 (Open-Meteo / CAMS)"}
-ATTRIB = {"osm": "© OpenStreetMap contributors (ODbL)", "gbfs": "GBFS feeds of each operator (MobilityData catalogue); © OpenStreetMap contributors",
-          "transit": "GTFS of the transit agency (Mobility Database); © OpenStreetMap contributors",
-          "airports": "OurAirports (public domain)", "air": "Open-Meteo Air Quality, CAMS (CC BY 4.0)"}
-
-
-def q(s):
-    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def lab(en, es):
-    return "{ en: %s, id: %s, es: %s }" % (q(en), q(en), q(es))
-
-
-def yaml_for(p, order):
-    env = []
-    if p.get("radius_env"):
-        env += [f"# {p['name']}: radius in metres around the node", f"{p['radius_env']}={p['radius']}"]
-    env += p.get("extra_env", [])
-    out = [f"id: {p['id']}", f"name: {q(p['name'])}", f"description: {q(p['note'][0])}", "version: 0.2.0",
-           "author: planetai-packs (Tomas, Fab City)", f"attribution: {q(ATTRIB[p['engine']])}",
-           "kind: code", "domain: place", 'requires: { node: ">=0.76.0" }',
-           "needs: [" + ", ".join(q(n) for n in NEEDS[p["engine"]]) + "]"]
-    out += ["env:"] + [f"  - {q(e)}" for e in env] if env else ["env: []"]
-    out += ["", "sections:", f"  - id: {p['id']}", "    stage: observe", f"    title: {lab(*p['title'])}",
-            f"    order: {order}", "    wall: true", f"    note: {lab(*p['note'])}", "    readouts:"]
-    for key, unit, dp, en, es in p["readouts"]:
-        out.append(f"      - {{ metric: {key}, sensor_id: {p['sensor']}, unit: {q(unit)}, dp: {dp}, label: {lab(en, es)} }}")
-    return "\n".join(out) + "\n"
-
-
-ADAPTER = '''"""{name}: hands the node the last summary written by fetch.py. No network here."""
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _ppk as K
-
-
-def fetch(hc=None, force=False):
-    return K.adapter_rows({id!r}, {sensor!r}, {name!r}, {licence!r})
-'''
-
-FETCH = '''"""{name}: downloads open data and writes summary.json + layer.geojson.
-Run: planetai run {id} fetch"""
-import json, os, sys
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import _engine
-
-_engine.run({id!r}, json.load(open(os.path.join(HERE, "spec.json"))))
-'''
-
-README = """# {name}
-
-`{id}` · engine `{engine}` · source: {attrib}
-
-{note}
-
-**Readouts**
-
-{rows}
-
-**Install only this pack**
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/tomasvivanco/planetai-packs/main/install.sh | bash -s -- mobility/{slug}
-```
-
-**Settings** (in `~/planetai/.env`): {env}
-
-Data refreshes every Monday at 4 AM. To refresh now: `~/planetai/planetai-packs-tools/update-all.sh`
+    python3 tools/build.py            write both
+    python3 tools/build.py --check    fail if they are not what modes.yml says
 """
+import json, sys
+from pathlib import Path
+
+import yaml
+
+PACK = Path(__file__).resolve().parent.parent / "mobility"
+BANDS = {
+    "active": {"en": "Walking, cycling and running", "es": "Caminar, pedalear y correr", "id": "Jalan kaki, bersepeda, dan berlari"},
+    "transit": {"en": "Public transport", "es": "Transporte público", "id": "Transportasi umum"},
+    "shared": {"en": "Shared vehicles and taxis", "es": "Vehículos compartidos y taxis", "id": "Kendaraan berbagi dan taksi"},
+    "roads": {"en": "Roads, parking and freight", "es": "Calles, estacionamiento y carga", "id": "Jalan, parkir, dan logistik"},
+    "safety": {"en": "Safe streets for everyone", "es": "Calles seguras para todas las personas", "id": "Jalan aman untuk semua"},
+    "air": {"en": "Air from traffic", "es": "Aire y tráfico", "id": "Udara dan lalu lintas"},
+}
+UNITS = (("_km_per_km2", "km/km²"), ("_per_km2", "per km²"), ("_pct", "%"), ("_ugm3", "µg/m³"), ("_km", "km"), ("_ha", "ha"), ("_m", "m"))
+
+# What a count counts. The node leaves out a whole group when one figure on it has no unit.
+COUNTS = {
+    "bike_parking_capacity": "spaces", "gps_points": "points", "schools": "schools", "crossings_per_school": "crossings",
+    "osm_stops_near": "stops", "weekday_departures_near": "departures", "osm_bus_stops": "stops", "frequent_stops_near": "stops",
+    "osm_stations": "stations", "osm_ferry_terminals": "terminals", "osm_bus_terminals": "terminals", "osm_train_routes": "routes",
+    "bike_parking_at_stations": "sites", "park_and_ride": "sites", "operators_near": "operators", "vehicles_available_now": "vehicles",
+    "osm_car_sharing_points": "points", "taxi_stands": "stands", "traffic_signals": "signals", "car_parks": "sites",
+    "charging_sites": "sites", "parcel_lockers": "lockers", "traffic_calming": "features", "tactile_paving": "places",
+    "no2_days_over_who": "days",
+}
+
+
+def unit(metric):
+    return COUNTS.get(metric) or next((u for end, u in UNITS if metric.endswith(end)), "")
+
+
+def setting(name, mode):
+    return "MOBILITY_" + name.upper().replace("-", "_") + ("_M" if mode["radius"] else "")
+
+
+def metrics(doc, mode):
+    """Every figure this mode can give."""
+    own = "coverage" if mode.get("coverage") else mode["engine"]
+    return [i["key"] for i in mode.get("osm", [])] + [d["key"] for d in mode.get("derived", [])] + doc["engines"].get(own, [])
 
 
 def build():
-    mob = os.path.join(HERE, "mobility")
-    # remove generated packs from older versions (keeps gps-traces, which is hand-written)
-    for old in ("private-transport",):
-        shutil.rmtree(os.path.join(mob, old), ignore_errors=True)
-    for i, p in enumerate(MOBILITY):
-        d = os.path.join(mob, p["slug"])
-        if os.path.isdir(d):
-            shutil.rmtree(d)
-        os.makedirs(d, exist_ok=True)
-        lic = LICENCE[p["engine"]]
-        spec = dict(p["spec"], engine=p["engine"], radius=p["radius"], radius_env=p.get("radius_env", ""))
-        open(os.path.join(d, "pack.yaml"), "w").write(yaml_for(p, 60 + i))
-        open(os.path.join(d, "spec.json"), "w").write(json.dumps(spec, indent=1, ensure_ascii=False) + "\n")
-        open(os.path.join(d, "adapter.py"), "w").write(ADAPTER.format(name=p["name"], id=p["id"], sensor=p["sensor"], licence=lic))
-        open(os.path.join(d, "fetch.py"), "w").write(FETCH.format(name=p["name"], id=p["id"]))
-        # _ppk.py and _engine.py are not kept in the repo: install.sh copies them from tools/ (see helpers())
-        rows = "\n".join(f"- {en} ({unit}) — `{key}`" for key, unit, dp, en, es in p["readouts"])
-        env = ", ".join(f"`{p['radius_env']}`" for _ in [0] if p.get("radius_env")) or "none"
-        extra = [e.split("=")[0] for e in p.get("extra_env", []) if not e.startswith("#")]
-        if extra:
-            env += ", " + ", ".join(f"`{e}`" for e in extra)
-        open(os.path.join(d, "README.md"), "w").write(README.format(
-            name=p["name"], id=p["id"], engine=p["engine"], attrib=ATTRIB[p["engine"]], note=p["note"][0],
-            rows=rows, slug=p["slug"], env=env))
-        print(f"built mobility/{p['slug']:18s} {p['id']:26s} {p['engine']}")
-
-
-def helpers(folder, repo=HERE):
-    """copy the shared helper and the pack's engine into a pack folder (the node does not share modules)"""
-    eng = json.load(open(os.path.join(folder, "spec.json")))["engine"]
-    shutil.copy(os.path.join(repo, "tools", "ppk_common.py"), os.path.join(folder, "_ppk.py"))
-    shutil.copy(os.path.join(repo, "tools", "engines", eng + ".py"), os.path.join(folder, "_engine.py"))
+    doc = yaml.safe_load((PACK / "modes.yml").read_text(encoding="utf-8"))
+    modes, q = doc["modes"], lambda x: json.dumps(x, ensure_ascii=False)
+    names = list(dict.fromkeys(m for mode in modes.values() for m in metrics(doc, mode)))
+    env, sections = [], []
+    for name, mode in modes.items():
+        what = f"{mode['title']['en']}: radius in metres, 0 turns it off" if mode["radius"] else f"{mode['title']['en']}: 1 is on, 0 turns it off"
+        env += [f"# {what}", f"{setting(name, mode)}={mode['radius'] or 1}"]
+        for r in mode["readouts"]:
+            if r["metric"] not in metrics(doc, mode):
+                sys.exit(f"{name}: the readout {r['metric']} is not one of its figures")
+            if not unit(r["metric"]):
+                sys.exit(f"{name}: the readout {r['metric']} needs a unit, add it to COUNTS in tools/build.py")
+    env += ["# Mobility: GTFS timetables of your own city (zip addresses, comma separated). Blank looks them up in the Mobility Database",
+            "MOBILITY_GTFS_URLS=",
+            "# Mobility: GBFS feeds of your own shared vehicles (gbfs.json addresses, comma separated). Blank looks them up in the MobilityData list",
+            "MOBILITY_GBFS_URLS=",
+            "# Mobility: your own Overpass server, for a node that asks a lot. Blank uses the public ones",
+            "MOBILITY_OVERPASS="]
+    for n, (band, title) in enumerate(BANDS.items()):
+        sections.append(f"  - id: mobility-{band}\n    stage: observe\n    order: {60 + n}\n    wall: false\n    title: {q(title)}\n    readouts:")
+        for name, mode in modes.items():
+            for r in mode["readouts"] if mode["band"] == band else []:
+                label = {k: f"{mode['title'][k]} · {r[k]}" for k in ("en", "es", "id")}
+                sections.append(f"      - {{ metric: {r['metric']}, sensor_id: mobility-{name}, unit: {q(unit(r['metric']))}, dp: {r['dp']}, label: {q(label)} }}")
+    pack = f"""# Written by tools/build.py from modes.yml. Change modes.yml and run it again.
+id: mobility
+name: Mobility
+description: "How people move around this node: {len(modes)} modes, on foot, by bike, by public transport, shared and by car, each with its own radius."
+kind: code
+version: 1.0.0
+requires: {{ node: ">=0.94.0" }}
+author: planetai-packs (Tomas, Fab City)
+domain: mobility
+scales: [community]
+metrics: [{', '.join(names)}]
+needs: "PACKS_ALLOW_CODE=1; network to Overpass, OpenStreetMap, the Mobility Database, the GTFS and GBFS feeds of the city, OurAirports and Open-Meteo. No key"
+attribution: "© OpenStreetMap contributors, ODbL; Mobility Database, CC0; each operator's GTFS and GBFS under its own licence; OurAirports, public domain; CAMS via Open-Meteo.com, CC BY 4.0, free service for non-commercial use"
+agent_scripts: [refresh]
+env:
+""" + "".join(f"  - {q(e)}\n" for e in env) + "sections:\n" + "\n".join(sections) + "\n"
+    channels = ("# Written by tools/build.py from modes.yml. Counts and models of a neighbourhood: never comparable with an instrument.\n" +
+                "".join(f"- {{ source: mobility, metric: {m}, role: derived, comparable: false, unit: {q(unit(m))} }}\n" for m in names))
+    return {"pack.yaml": pack, "channels.yml": channels}
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["helpers"]:
-        for f in sys.argv[2:]:
-            helpers(f)
-    else:
-        build()
+    for file, text in build().items():
+        if "--check" not in sys.argv:
+            (PACK / file).write_text(text, encoding="utf-8")
+        elif (PACK / file).read_text(encoding="utf-8") != text:
+            sys.exit(f"mobility/{file} is not what modes.yml says: run python3 tools/build.py")

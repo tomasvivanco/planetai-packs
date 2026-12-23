@@ -1,5 +1,0 @@
-{
- "engine": "airports",
- "radius": 100000,
- "radius_env": "AIRPORTS_RADIUS_M"
-}

@@ -2,13 +2,13 @@
 
 Thematic packs for [PLANETAI](https://planetai.fab.city) nodes (Fab City). Each pack fetches free, open data about the place where the node stands and shows it on the node's dashboard: a band in **Now → Also read here** and a map in **Place → Map → Your maps**.
 
-They work in any city in the world, because they use global sources that need no key (OpenStreetMap, Mobility Database/GTFS, GBFS, OurAirports, Open-Meteo). Where a better local source exists, such as DTPM in Santiago, they use it automatically.
+They work in any city, because they read worldwide sources that need no key (OpenStreetMap, Mobility Database/GTFS, GBFS, OurAirports, Open-Meteo). Timetables and shared vehicles depend on what each operator publishes, and a city can add its own feeds.
 
 ## Categories
 
-| Category | Status | Packs |
+| Category | Status | What it holds |
 |---|---|---|
-| [mobility](mobility/) | ✅ available | 25 packs: walking, running, cycling, shared bikes/scooters/cars, taxis, public transport by mode, airports, SDG 11.2.1 access, intermodality, roads, parking, EV charging, freight, road safety, universal access, car-free space, school journeys, air, GPS traces |
+| [mobility](mobility/) | ✅ available | one pack with 25 settings: walking, running, cycling, GPS traces, school journeys, public transport by mode, access to it, airports, changing between modes, shared bikes/scooters/cars, taxis, roads, parking, EV charging, freight, road safety, universal access, car-free streets, air |
 | [green-areas](green-areas/) | 🔜 coming soon | |
 | [economy](economy/) | 🔜 coming soon | |
 | [education](education/) | 🔜 coming soon | |
@@ -16,39 +16,34 @@ They work in any city in the world, because they use global sources that need no
 
 ## Install
 
-Requirements: a PLANETAI node **v0.94 or newer** (`planetai version`). Run the installer on the node's own machine: Ubuntu (WSL) on Windows, or Terminal on Mac or Linux.
-
-A whole category:
+You need a PLANETAI node v0.94 or newer (`planetai version`). On the node's own machine:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tomasvivanco/planetai-packs/main/install.sh | bash -s -- mobility
+planetai packs add tomasvivanco/planetai-packs/mobility
 ```
 
-Only some packs:
+On Windows, run it in Ubuntu (WSL). PowerShell won't find the command.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/tomasvivanco/planetai-packs/main/install.sh | bash -s -- mobility/bike-share mobility/bus
-```
+The pack contains code, so the node only loads it with `PACKS_ALLOW_CODE=1`. Once it is running it fetches its own data in the background and keeps it fresh. Settings, feeds and commands are in [mobility/README.md](mobility/README.md).
 
-The installer copies the packs to `~/planetai/packs/`, enables code packs (`PACKS_ALLOW_CODE=1`), fetches the data, draws the maps and schedules an automatic refresh every Monday at 4 AM. To refresh by hand: `~/planetai/planetai-packs-tools/update-all.sh`.
-
-On Windows, run it in **Ubuntu**, not PowerShell. From PowerShell you can wrap it: `wsl bash -lc 'curl -fsSL … | bash -s -- mobility'`.
-
-## Anatomy of a pack
+## Anatomy of the mobility pack
 
 ```
-mobility/cycling/
-  pack.yaml     node manifest: id, settings (env) and the dashboard band (sections)
-  spec.json     what to measure and with which engine (osm, gbfs, transit, airports or air)
-  fetch.py      fetches the data: `planetai run mobility-cycling fetch`
-  adapter.py    hands the numbers to the node on every cycle (no network)
-  (_ppk.py and _engine.py are copied in by the installer from tools/)
-  README.md
+mobility/
+  modes.yml              the 25 modes: what each one counts, its radius, its labels
+  pack.yaml              node manifest, written by tools/build.py
+  channels.yml           the figures and their units, written by tools/build.py
+  adapter.py             hands the numbers to the node on every cycle (no network)
+  refresh.py             fetches the data: `planetai run mobility refresh`
+  draw.py                draws the layers in Your maps after each fetch, or by hand with `planetai run mobility draw`
+  mobility_*.py          one file per source, and the parts they share
+  tests/
+tools/build.py           writes the two files above from modes.yml
 ```
 
-Everything is generated from one table: `tools/catalog.py` declares the packs and `python3 tools/build.py` writes the folders. To add a new OpenStreetMap-based pack, add an entry to the table (which tags to count, whether to measure km or hectares) and run `build.py` again. The engines live in `tools/engines/`. `tools/draw_your_maps.py` draws the layers in Your maps with the node's own `ADMIN_TOKEN`, which never leaves the machine.
+To add a mode or change what one counts, edit `modes.yml` and run `python3 tools/build.py`. `python3 tools/build.py --check` fails when the written files are out of step.
 
-Dashboard labels come in English and Spanish (`en`/`es` in each `pack.yaml`), so the node shows them in its own language.
+`draw.py` uses the node's own `ADMIN_TOKEN`, which never leaves the machine. Labels come in English, Spanish and Indonesian, and the node shows them in its own language.
 
 ## Sources
 

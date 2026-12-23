@@ -1,0 +1,383 @@
+# The 25 modes of the mobility pack. Each one is a setting: MOBILITY_<MODE>_M is its radius in metres, 0 turns it off.
+# `osm` counts what OpenStreetMap holds inside the radius, `derived` is worked out from those counts (`needs` is the
+# least a figure must rest on; under it the figure is left out), `readouts` is what the dashboard shows.
+# After a change here run `python3 tools/build.py`: it writes pack.yaml and channels.yml.
+aliases:
+  roads: motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link
+  major: motorway|trunk|primary|secondary|motorway_link|trunk_link|primary_link
+  slow: ^(5|10|15|20|25|30)$
+
+# What the sources other than OpenStreetMap give a mode. A figure's unit is the end of its name (tools/build.py).
+engines:
+  transit: [nearest_stop_m, stops_near, routes_near, weekday_departures_near, peak_hour_departures, frequent_stops_near, stops_step_free_pct]
+  coverage: [area_near_transit_pct, area_near_frequent_transit_pct, area_near_rapid_transit_pct]
+  shared: [operators_near, stations_near, vehicles_docked_now, vehicles_free_floating_now, vehicles_available_now]
+  airports: [nearest_scheduled_airport_km, airports_with_scheduled_flights, large_airports, heliports, all_airfields_and_heliports]
+  air: [no2_7d_mean_ugm3, no2_now_ugm3, no2_days_over_who, pm25_7d_mean_ugm3, pm10_7d_mean_ugm3, co_7d_mean_ugm3]
+  traces: [gps_points, gps_traces, gps_points_per_km2]
+
+modes:
+
+  walking:
+    band: active
+    title: {en: Walking, es: Caminar, id: Jalan kaki}
+    engine: osm
+    radius: 1500
+    osm:
+    - {key: sidewalk_km, select: 'way[footway=sidewalk]', measure: length_km}
+    - {key: streets_with_sidewalk_km, select: 'way[highway][sidewalk~"^(both|left|right|yes|separate)$"]', measure: length_km}
+    - {key: pedestrian_street_km, select: 'way[highway~"^(pedestrian|living_street)$"]', measure: length_km, draw: true, label: pedestrian_street}
+    - {key: footpath_km, select: 'way[highway=footway][footway!~"^(sidewalk|crossing)$"]', measure: length_km}
+    - {key: crossings, select: 'node[highway=crossing]', measure: count}
+    - {key: signal_crossings, select: 'node[highway=crossing][crossing=traffic_signals]', measure: count}
+    - {key: benches, select: 'node[amenity=bench]', measure: count}
+    derived:
+    - {key: crossings_per_km2, expr: crossings/area_km2, dp: 1}
+    - {key: walk_network_km_per_km2, expr: (sidewalk_km+pedestrian_street_km+footpath_km)/area_km2, dp: 2}
+    readouts:
+      - {metric: crossings_per_km2, dp: 1, en: crossings per km², es: cruces por km², id: penyeberangan per km²}
+      - {metric: walk_network_km_per_km2, dp: 1, en: pedestrian network per km², es: red peatonal por km², id: jaringan pejalan kaki per km²}
+
+  running:
+    band: active
+    title: {en: Running, es: Correr, id: Berlari}
+    engine: osm
+    radius: 3000
+    osm:
+    - {key: trail_km, select: 'way[highway~"^(path|track)$"]', measure: length_km, draw: true, label: trail, draw_max: 250}
+    - {key: park_ha, select: 'way[leisure=park]', measure: area_ha}
+    - {key: parks, select: 'nwr[leisure=park]', measure: count}
+    - {key: running_tracks, select: 'nwr[leisure=track][sport~"running|athletics"]', measure: count, draw: true, label: running_track}
+    - {key: fitness_stations, select: 'nwr[leisure=fitness_station]', measure: count}
+    - {key: walking_routes, select: 'relation[route~"^(foot|hiking|running|fitness_trail)$"]', measure: count}
+    derived:
+    - {key: park_share_pct, expr: park_ha/area_km2, dp: 1}
+    readouts:
+      - {metric: trail_km, dp: 1, en: trails, es: senderos, id: jalan setapak}
+      - {metric: park_ha, dp: 1, en: parks, es: parques, id: taman}
+
+  cycling:
+    band: active
+    title: {en: Cycling, es: Bicicleta, id: Bersepeda}
+    engine: osm
+    radius: 3000
+    osm:
+    - {key: cycle_track_km, select: 'way[highway=cycleway]', measure: length_km, draw: true, label: cycle_track}
+    - {key: cycle_lane_km, select: 'way[highway][~"^cycleway(:left|:right|:both)?$"~"^(lane|track|opposite_lane|opposite_track)$"]', measure: length_km, draw: true, label: cycle_lane}
+    - {key: bike_parking_sites, select: 'nwr[amenity=bicycle_parking]', measure: count, draw: true, label: bike_parking, draw_max: 150}
+    - {key: bike_parking_capacity, select: 'nwr[amenity=bicycle_parking]', measure: 'sum:capacity'}
+    - {key: bike_routes, select: 'relation[route=bicycle]', measure: count}
+    - {key: repair_stations, select: 'nwr[amenity=bicycle_repair_station]', measure: count}
+    derived:
+    - {key: cycleway_km, expr: cycle_track_km+cycle_lane_km, dp: 1}
+    - {key: cycleway_km_per_km2, expr: (cycle_track_km+cycle_lane_km)/area_km2, dp: 2}
+    readouts:
+      - {metric: cycleway_km, dp: 1, en: bike lanes and tracks, es: ciclovías, id: lajur dan jalur sepeda}
+      - {metric: bike_parking_capacity, dp: 0, en: bike parking spaces, es: cupos de estacionamiento, id: ruang parkir sepeda}
+
+  gps-traces:
+    band: active
+    title: {en: GPS traces, es: Trazas GPS, id: jejak GPS}
+    engine: traces
+    radius: 3000
+    readouts:
+      - {metric: gps_points, dp: 0, en: GPS points people shared, es: puntos GPS compartidos, id: titik GPS yang dibagikan pengguna}
+
+  schools:
+    band: active
+    title: {en: Getting to school, es: Camino a la escuela, id: Perjalanan ke sekolah}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: schools, select: 'nwr[amenity~"^(school|kindergarten)$"]', measure: count, draw: true, label: school}
+    - {key: crossings_near_schools, pre: 'nwr[amenity~"^(school|kindergarten)$"]->.sc', select: 'node[highway=crossing](around.sc:300)', measure: count}
+    - {key: slow_streets_near_schools_km, pre: 'nwr[amenity~"^(school|kindergarten)$"]->.sc', select: 'way[highway~"^(${roads})$"][maxspeed~"${slow}"](around.sc:300)', measure: length_km}
+    - {key: bike_parking_at_schools, pre: 'nwr[amenity~"^(school|kindergarten)$"]->.sc', select: 'nwr[amenity=bicycle_parking](around.sc:100)', measure: count}
+    - {key: school_zones, select: 'nwr[hazard=school_zone]', measure: count}
+    derived:
+    - {key: crossings_per_school, expr: crossings_near_schools/schools, dp: 1, needs: {schools: 1}}
+    readouts:
+      - {metric: schools, dp: 0, en: schools and kindergartens, es: colegios y jardines, id: sekolah dan taman kanak-kanak}
+      - {metric: crossings_per_school, dp: 1, en: "crossings, per school", es: "cruces, por colegio", id: penyeberangan per sekolah}
+
+  public-transport:
+    band: transit
+    title: {en: Public transport, es: Transporte público, id: Angkutan umum}
+    engine: transit
+    radius: 800
+    osm:
+    - {key: osm_stops_near, select: 'nwr[public_transport~"^(platform|stop_position)$"]', measure: count}
+    - {key: osm_routes_near, select: 'relation[route~"^(bus|trolleybus|tram|subway|light_rail|train|monorail|ferry)$"]', measure: count}
+    readouts:
+      - {metric: osm_stops_near, dp: 0, en: stops on the map, es: paradas en el mapa, id: pemberhentian di peta}
+      - {metric: weekday_departures_near, dp: 0, en: weekday departures, es: salidas en día hábil, id: keberangkatan hari kerja}
+
+  bus:
+    band: transit
+    title: {en: Buses, es: Buses, id: Bus}
+    engine: transit
+    radius: 800
+    route_types:
+    - 3
+    - 11
+    osm:
+    - {key: osm_bus_stops, select: 'node[highway=bus_stop]', measure: count}
+    - {key: osm_bus_routes, select: 'relation[route~"^(bus|trolleybus)$"]', measure: count}
+    readouts:
+      - {metric: osm_bus_stops, dp: 0, en: bus stops on the map, es: paradas de bus en el mapa, id: halte bus di peta}
+      - {metric: frequent_stops_near, dp: 0, en: stops served every 20 min or better, es: paradas con bus cada 20 min o menos, id: pemberhentian dengan layanan tiap 20 menit atau lebih sering}
+
+  rail:
+    band: transit
+    title: {en: 'Metro, rail and tram', es: 'Metro, tren y tranvía', id: "Metro, kereta, dan trem"}
+    engine: transit
+    radius: 1500
+    route_types:
+    - 0
+    - 1
+    - 2
+    - 5
+    - 6
+    - 7
+    - 12
+    osm:
+    - {key: osm_stations, select: 'nwr[railway~"^(station|halt)$"]', measure: count}
+    - {key: osm_subway_entrances, select: 'node[railway=subway_entrance]', measure: count}
+    readouts:
+      - {metric: osm_stations, dp: 0, en: stations on the map, es: estaciones en el mapa, id: stasiun di peta}
+      - {metric: nearest_stop_m, dp: 0, en: nearest station, es: estación más cercana, id: stasiun terdekat}
+
+  ferry:
+    band: transit
+    title: {en: Ferries, es: Ferris, id: Feri}
+    engine: transit
+    radius: 5000
+    route_types:
+    - 4
+    osm:
+    - {key: osm_ferry_terminals, select: 'nwr[amenity=ferry_terminal]', measure: count}
+    - {key: osm_ferry_routes, select: 'relation[route=ferry]', measure: count}
+    readouts:
+      - {metric: osm_ferry_terminals, dp: 0, en: ferry terminals, es: terminales de ferry, id: terminal feri}
+
+  intercity:
+    band: transit
+    title: {en: Intercity coaches and trains, es: Buses y trenes interurbanos, id: Bus antarkota dan kereta}
+    engine: transit
+    radius: 10000
+    route_types:
+    - 200
+    - 2
+    osm:
+    - {key: osm_bus_terminals, select: 'nwr[amenity=bus_station]', measure: count}
+    - {key: osm_coach_routes, select: 'relation[route=coach]', measure: count}
+    - {key: osm_train_routes, select: 'relation[route=train][service~"^(long_distance|regional|high_speed)$"]', measure: count}
+    readouts:
+      - {metric: osm_bus_terminals, dp: 0, en: bus terminals, es: terminales de buses, id: terminal bus}
+      - {metric: osm_train_routes, dp: 0, en: regional and long-distance train routes, es: rutas de trenes regionales y de larga distancia, id: rute kereta regional dan jarak jauh}
+
+  transit-access:
+    band: transit
+    title: {en: Access to public transport, es: Acceso al transporte público, id: Akses ke angkutan umum}
+    engine: transit
+    radius: 1500
+    coverage: true
+    readouts:
+      - {metric: area_near_transit_pct, dp: 0, en: area with transit access (SDG 11.2.1), es: área con acceso al transporte (ODS 11.2.1), id: area dengan akses transportasi umum (TPB 11.2.1)}
+      - {metric: area_near_frequent_transit_pct, dp: 0, en: area near a stop every 20 min (ISO 37120), es: área cerca de una parada cada 20 min (ISO 37120), id: area dekat pemberhentian dengan layanan tiap 20 menit (ISO 37120)}
+
+  airports:
+    band: transit
+    title: {en: Airports, es: Aeropuertos, id: Bandara}
+    engine: airports
+    radius: 100000
+    readouts:
+      - {metric: nearest_scheduled_airport_km, dp: 1, en: nearest airport with scheduled flights, es: aeropuerto con vuelos regulares más cercano, id: bandara terdekat dengan penerbangan terjadwal}
+
+  intermodality:
+    band: transit
+    title: {en: Changing between modes, es: Cambio entre modos, id: Perpindahan antarmoda}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: stations, select: 'nwr[public_transport=station]', measure: count, draw: true, label: station}
+    - {key: park_and_ride, select: 'nwr[park_ride][park_ride!=no]', measure: count, draw: true, label: park_and_ride}
+    - {key: bike_parking_at_stations, pre: 'nwr[public_transport=station]->.st', select: 'nwr[amenity=bicycle_parking](around.st:150)', measure: count}
+    - {key: bike_share_at_stations, pre: 'nwr[public_transport=station]->.st', select: 'nwr[amenity=bicycle_rental](around.st:150)', measure: count}
+    - {key: taxi_at_stations, pre: 'nwr[public_transport=station]->.st', select: 'nwr[amenity=taxi](around.st:150)', measure: count}
+    - {key: car_sharing_at_stations, pre: 'nwr[public_transport=station]->.st', select: 'nwr[amenity=car_sharing](around.st:150)', measure: count}
+    readouts:
+      - {metric: bike_parking_at_stations, dp: 0, en: bike parking at stations, es: estacionamientos de bicis en estaciones, id: parkir sepeda di stasiun}
+      - {metric: park_and_ride, dp: 0, en: park and ride, es: estacionamientos de intercambio, id: parkir transit}
+
+  bike-share:
+    band: shared
+    title: {en: Shared bikes, es: Bicicletas compartidas, id: Sepeda bersama}
+    engine: shared
+    radius: 1000
+    vehicles: bike
+    osm:
+    - {key: osm_bike_rental_points, select: 'nwr[amenity=bicycle_rental]', measure: count}
+    readouts:
+      - {metric: operators_near, dp: 0, en: operators, es: operadores, id: operator}
+      - {metric: vehicles_available_now, dp: 0, en: bikes available now, es: bicis disponibles ahora, id: sepeda tersedia sekarang}
+
+  scooter-share:
+    band: shared
+    title: {en: Shared scooters and mopeds, es: Patinetes y motos compartidas, id: Skuter dan moped bersama}
+    engine: shared
+    radius: 1000
+    vehicles: scooter
+    osm:
+    - {key: osm_scooter_rental_points, select: 'nwr[amenity="kick-scooter_rental"]', measure: count}
+    readouts:
+      - {metric: vehicles_available_now, dp: 0, en: scooters and mopeds now, es: scooters y motos ahora, id: skuter dan moped tersedia sekarang}
+
+  car-share:
+    band: shared
+    title: {en: Shared and rental cars, es: Autos compartidos y de alquiler, id: Mobil bersama dan sewaan}
+    engine: shared
+    radius: 2000
+    vehicles: car
+    osm:
+    - {key: osm_car_sharing_points, select: 'nwr[amenity=car_sharing]', measure: count}
+    - {key: osm_car_rental_points, select: 'nwr[amenity=car_rental]', measure: count}
+    readouts:
+      - {metric: osm_car_sharing_points, dp: 0, en: car-sharing points, es: puntos de car sharing, id: titik mobil bersama}
+
+  taxi:
+    band: shared
+    title: {en: Taxi stands, es: Paradas de taxi, id: Pangkalan taksi}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: taxi_stands, select: 'nwr[amenity=taxi]', measure: count, draw: true, label: taxi_stand}
+    readouts:
+      - {metric: taxi_stands, dp: 0, en: taxi stands, es: paradas de taxis, id: pangkalan taksi}
+
+  roads:
+    band: roads
+    title: {en: Roads and traffic signals, es: Calles y semáforos, id: Jalan dan lampu lalu lintas}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: road_km, select: 'way[highway~"^(${roads})$"]', measure: length_km}
+    - {key: major_road_km, select: 'way[highway~"^(${major})$"]', measure: length_km, draw: true, label: major_road, draw_max: 200}
+    - {key: residential_km, select: 'way[highway=residential]', measure: length_km}
+    - {key: traffic_signals, select: 'node[highway=traffic_signals]', measure: count}
+    - {key: roundabouts, select: 'way[junction=roundabout]', measure: count}
+    derived:
+    - {key: road_km_per_km2, expr: road_km/area_km2, dp: 1}
+    - {key: major_road_share_pct, expr: 100*major_road_km/road_km, dp: 1, needs: {road_km: 1}}
+    readouts:
+      - {metric: road_km_per_km2, dp: 1, en: road density, es: densidad vial, id: kepadatan jalan}
+      - {metric: traffic_signals, dp: 0, en: traffic signals, es: semáforos, id: lampu lalu lintas}
+
+  parking:
+    band: roads
+    title: {en: Car parking, es: Estacionamiento, id: Parkir mobil}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: car_parks, select: 'nwr[amenity=parking]', measure: count, draw: true, label: car_park, draw_max: 200}
+    - {key: parking_capacity, select: 'nwr[amenity=parking]', measure: 'sum:capacity'}
+    - {key: disabled_spaces, select: 'nwr[amenity=parking]', measure: 'sum:capacity:disabled'}
+    - {key: surface_parking_ha, select: 'way[amenity=parking][parking=surface]', measure: area_ha}
+    - {key: garages, select: 'nwr[amenity=parking][parking~"^(multi-storey|underground)$"]', measure: count}
+    - {key: street_parking_km, select: 'way[highway][~"^parking:(left|right|both)$"~"^(lane|street_side|on_kerb|half_on_kerb|shoulder)$"]', measure: length_km}
+    readouts:
+      - {metric: car_parks, dp: 0, en: car parks, es: estacionamientos, id: tempat parkir}
+
+  ev-charging:
+    band: roads
+    title: {en: EV charging, es: Carga de vehículos eléctricos, id: Pengisian EV}
+    engine: osm
+    radius: 3000
+    osm:
+    - {key: charging_sites, select: 'nwr[amenity=charging_station]', measure: count, draw: true, label: ev_charging}
+    - {key: charging_points, select: 'nwr[amenity=charging_station]', measure: 'sum:capacity'}
+    - {key: fuel_stations, select: 'nwr[amenity=fuel]', measure: count, draw: true, label: fuel}
+    derived:
+    - {key: charging_per_fuel_station, expr: charging_sites/fuel_stations, dp: 2, needs: {fuel_stations: 1}}
+    readouts:
+      - {metric: charging_sites, dp: 0, en: EV charging sites, es: puntos de carga, id: lokasi pengisian EV}
+
+  freight:
+    band: roads
+    title: {en: Freight and parcels, es: Carga y paquetería, id: Kargo dan paket}
+    engine: osm
+    radius: 3000
+    osm:
+    - {key: parcel_lockers, select: ['nwr[amenity=parcel_locker]', 'nwr[vending=parcel_pickup]'], measure: count, draw: true, label: parcel_locker}
+    - {key: post_offices, select: 'nwr[amenity=post_office]', measure: count}
+    - {key: warehouse_ha, select: ['way[building=warehouse]', 'way[industrial=warehouse]'], measure: area_ha}
+    - {key: industrial_ha, select: 'way[landuse=industrial]', measure: area_ha}
+    - {key: loading_docks, select: ['nwr[amenity=loading_dock]', 'nwr[door=loading_dock]'], measure: count}
+    - {key: no_trucks_km, select: 'way[highway][hgv~"^(no|destination|delivery)$"]', measure: length_km}
+    readouts:
+      - {metric: parcel_lockers, dp: 0, en: parcel lockers, es: lockers de paquetes, id: loker paket}
+
+  road-safety:
+    band: safety
+    title: {en: Road safety, es: Seguridad vial, id: Keselamatan jalan}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: road_km, select: 'way[highway~"^(${roads})$"]', measure: length_km}
+    - {key: slow_street_km, select: 'way[highway~"^(${roads})$"][maxspeed~"${slow}"]', measure: length_km}
+    - {key: maxspeed_mapped_km, select: 'way[highway~"^(${roads})$"][maxspeed]', measure: length_km}
+    - {key: traffic_calming, select: 'node[traffic_calming]', measure: count}
+    - {key: crossings, select: 'node[highway=crossing]', measure: count}
+    - {key: speed_cameras, select: 'node[highway=speed_camera]', measure: count}
+    derived:
+    - {key: maxspeed_mapped_pct, expr: 100*maxspeed_mapped_km/road_km, dp: 0, needs: {road_km: 1}}
+    - {key: slow_street_pct, expr: 100*slow_street_km/maxspeed_mapped_km, dp: 1, needs: {maxspeed_mapped_pct: 20}}
+    readouts:
+      - {metric: slow_street_pct, dp: 0, en: streets at 30 km/h or less (of those mapped), es: calles a 30 km/h o menos (de las mapeadas), id: jalan dengan 30 km/jam atau kurang (dari yang terpeta)}
+      - {metric: traffic_calming, dp: 0, en: traffic calming features, es: reductores de velocidad, id: peredam kecepatan}
+
+  universal-access:
+    band: safety
+    title: {en: Universal access, es: Accesibilidad universal, id: Akses universal}
+    engine: osm
+    radius: 1500
+    osm:
+    - {key: wheelchair_yes, select: 'nwr[wheelchair=yes]', measure: count}
+    - {key: wheelchair_limited, select: 'nwr[wheelchair=limited]', measure: count}
+    - {key: wheelchair_no, select: 'nwr[wheelchair=no]', measure: count}
+    - {key: lowered_kerbs, select: 'node[kerb~"^(lowered|flush)$"]', measure: count}
+    - {key: tactile_paving, select: 'node[tactile_paving=yes]', measure: count}
+    - {key: lifts, select: 'nwr[highway=elevator]', measure: count}
+    - {key: bus_stops, select: 'node[highway=bus_stop]', measure: count}
+    - {key: bus_stops_wheelchair, select: 'node[highway=bus_stop][wheelchair=yes]', measure: count}
+    derived:
+    - {key: places_rated, expr: wheelchair_yes+wheelchair_limited+wheelchair_no, dp: 0}
+    - {key: places_wheelchair_ok_pct, expr: 100*(wheelchair_yes+wheelchair_limited)/places_rated, dp: 0, needs: {places_rated: 20}}
+    - {key: bus_stops_wheelchair_pct, expr: 100*bus_stops_wheelchair/bus_stops, dp: 0, needs: {bus_stops: 10}}
+    readouts:
+      - {metric: places_wheelchair_ok_pct, dp: 0, en: places accessible in a wheelchair (of those mapped), es: lugares accesibles en silla de ruedas (de los mapeados), id: tempat yang bisa diakses kursi roda (dari yang terpeta)}
+      - {metric: tactile_paving, dp: 0, en: tactile paving, es: pavimento podotáctil, id: ubin pemandu}
+
+  street-space:
+    band: safety
+    title: {en: Car-free streets, es: Calles sin autos, id: Jalan bebas kendaraan}
+    engine: osm
+    radius: 2000
+    osm:
+    - {key: pedestrian_area_ha, select: ['way[highway=pedestrian][area=yes]', 'way[place=square]'], measure: area_ha}
+    - {key: pedestrian_street_km, select: 'way[highway=pedestrian]', measure: length_km, draw: true, label: pedestrian_street}
+    - {key: living_street_km, select: 'way[highway=living_street]', measure: length_km, draw: true, label: living_street}
+    - {key: squares, select: 'nwr[place=square]', measure: count}
+    - {key: low_emission_zones, select: 'relation[boundary=low_emission_zone]', measure: count}
+    readouts:
+      - {metric: pedestrian_area_ha, dp: 1, en: pedestrian areas and squares, es: áreas peatonales y plazas, id: area pejalan kaki dan alun-alun}
+      - {metric: pedestrian_street_km, dp: 1, en: pedestrian streets, es: calles peatonales, id: jalan khusus pejalan kaki}
+
+  air:
+    band: air
+    title: {en: Air pollution from traffic, es: Contaminación del aire por tráfico, id: Polusi udara dari lalu lintas}
+    engine: air
+    radius: null
+    readouts:
+      - {metric: no2_7d_mean_ugm3, dp: 1, en: "NO₂, 7-day mean", es: "NO₂, promedio 7 días", id: "NO₂, rata-rata 7 hari"}
+      - {metric: no2_days_over_who, dp: 0, en: "days above the WHO 24-hour NO₂ level, last 7", es: "días sobre el nivel OMS de 24 horas de NO₂, últimos 7", id: "hari dengan NO₂ di atas kadar 24 jam WHO, 7 hari terakhir"}

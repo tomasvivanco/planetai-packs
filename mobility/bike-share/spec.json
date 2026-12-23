@@ -1,9 +1,0 @@
-{
- "group": "bike",
- "osm": {
-  "osm_bike_rental_points": "nwr{A}[amenity=bicycle_rental]"
- },
- "engine": "gbfs",
- "radius": 1000,
- "radius_env": "BIKESHARE_RADIUS_M"
-}
